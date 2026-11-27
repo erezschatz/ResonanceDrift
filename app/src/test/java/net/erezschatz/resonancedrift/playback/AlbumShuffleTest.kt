@@ -53,6 +53,9 @@ class AlbumShuffleTest {
         val history = mutableListOf<Long>()
         val fetched = mutableListOf<Long>()
         var failures = 0
+        /** Albums the server no longer has: asked for, they come back empty. */
+        var gone: Set<Long> = emptySet()
+        val askedWhileGone = mutableListOf<Long>()
         /** What is already stored; empty = nothing usable yet. */
         var storedPool: List<Long> = emptyList()
         var poolFetches = 0
@@ -71,6 +74,10 @@ class AlbumShuffleTest {
             if (failures > 0) {
                 failures--
                 throw AmpacheException.Unreachable(IOException("offline"))
+            }
+            if (albumId in gone) {
+                askedWhileGone += albumId
+                return emptyList()
             }
             fetched += albumId
             return (1..songsPerAlbum).map { MediaItem.Builder().setMediaId("$albumId-$it").build() }
@@ -279,5 +286,49 @@ class AlbumShuffleTest {
         runCurrent()
         assertEquals(3, queue.itemCount)
         assertEquals(1, library.poolFetches)
+    }
+
+    @Test
+    fun `an album the server no longer has is skipped at once and leaves the pool`() = runTest {
+        val library = FakeLibrary(albumCount = 3)
+        // Two of the pool's albums were deleted on the server after the pool was read (D43).
+        library.gone = setOf(1L, 2L)
+        val shuffle = shuffle(library)
+
+        shuffle.start(albumId = null)
+        runCurrent()
+        shuffle.nextAlbum()
+        runCurrent()
+
+        assertEquals(ShuffleState.ON, shuffle.state)
+        assertEquals("only the album that is still there was played", listOf(3L, 3L), library.fetched)
+        assertEquals("no retry delay was needed", 3, queue.itemCount)
+        assertEquals("a gone album is asked for once, then it is out of the pool", library.askedWhileGone.distinct(), library.askedWhileGone)
+    }
+
+    @Test
+    fun `shuffle from an album the server no longer has turns shuffle back off`() = runTest {
+        val library = FakeLibrary(albumCount = 3)
+        library.gone = setOf(2L)
+        val shuffle = shuffle(library)
+
+        shuffle.start(albumId = 2)
+        runCurrent()
+
+        assertEquals(ShuffleState.OFF, shuffle.state)
+        assertEquals(0, queue.itemCount)
+    }
+
+    @Test
+    fun `empty picks are bounded - a library of empty albums does not spin`() = runTest {
+        val library = FakeLibrary(albumCount = 20)
+        library.gone = (1L..20L).toSet()
+        val shuffle = shuffle(library)
+
+        shuffle.start(albumId = null)
+        runCurrent()
+
+        assertEquals(ShuffleState.OFF, shuffle.state)
+        assertEquals(AlbumShuffle.MAX_EMPTY_PICKS, library.askedWhileGone.size)
     }
 }

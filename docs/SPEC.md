@@ -240,7 +240,11 @@ says. If the Activity is killed, playback and album shuffle are unaffected.
   album, paged and cached, loaded once per service run: the stored ids at once
   when there are at least as many as the handshake's album count, refreshed
   from the server behind them; otherwise fetched first. Offline, the cached
-  ids. A failed next-album fetch retries after 30 s (D35, D37).
+  ids. The refresh replaces the stored albums with the server's list, so an
+  album deleted there leaves the stored pool; one picked before the refresh
+  landed comes back empty (the server's 4704), leaves the pool and the cache,
+  and another is picked at once. A failed next-album fetch retries after
+  30 s (D35, D37, D43).
 - **`NetworkRecovery`.** The one place we still "fight": ExoPlayer stops on an
   unrecoverable load error. Policy: a custom `LoadErrorHandlingPolicy` retries
   I/O errors with backoff for a long time instead of failing; if the player
@@ -335,7 +339,11 @@ real server.
   API-only: the Albums view (random page, as in ReDrift; the offset range is
   the handshake's `albums` count, kept in `StoredLogin`) and Genre detail.
   A refresh writes the server's whole answer for that list, so additions,
-  changes and removals on the server all show up on the next open.
+  changes and removals on the server all show up on the next open. The same
+  holds for the one whole-library fetch, shuffle's album pool: albums missing
+  from the server's answer are deleted from `albums`, their songs from
+  `songs` (D43). Partial answers (a random page, a genre's albums, search
+  results) only add and update.
 - `playlist_songs` is one row per playlist (ordered song ids + `version`);
   the songs themselves live in `songs`. It keeps the version counter trick
   from ReDrift: every write bumps the version, and a refresh writes only if
@@ -413,7 +421,8 @@ Contract enforcement at the boundaries, not a unit/integration/e2e taxonomy.
     the exact strings ReDrift produced; handshake hash matches a known vector.
   - `playback/AlbumShuffleTest`: against `FakeQueueController` — appends when
     near the end and not before; respects history; "next album" replaces the
-    tail; stopping shuffle stops appending; a failed fetch retries.
+    tail; stopping shuffle stops appending; a failed fetch retries; an album
+    the server no longer has is skipped at once and leaves the pool.
   - `playback/ScrobblerTest`: once per start; not when only queued paused;
     not on pause/resume, a restored song, or a new queue keeping the song;
     again on repeat. `QueuePersistenceTest`: where a restored queue starts
@@ -428,7 +437,10 @@ Contract enforcement at the boundaries, not a unit/integration/e2e taxonomy.
     offset that centres a row.
   - Album-name prefix stripping; genre line formatting (cap at two).
 - **`androidTest/`:** Room DAOs (version-counter semantics on
-  `playlist_songs`, 50-cap on `shuffle_history`); a service smoke test that
+  `playlist_songs`, 50-cap on `shuffle_history`, the album pool replacing the
+  stored albums); `LibraryRepositoryTest` against a fake server (a deleted
+  album leaves the pool and is not played from the cache; an unreachable
+  server still falls back to it); a service smoke test that
   binds a `MediaController`, sets a two-item playlist of local test assets,
   and asserts transition to item 2.
 - Not pursued: Compose screenshot tests, UI automation. Manual testing on the

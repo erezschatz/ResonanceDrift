@@ -10,6 +10,7 @@ import net.erezschatz.resonancedrift.ampache.CredentialStore
 import net.erezschatz.resonancedrift.ampache.LastAccount
 import net.erezschatz.resonancedrift.ampache.Session
 import net.erezschatz.resonancedrift.ampache.StoredLogin
+import net.erezschatz.resonancedrift.data.entity.SongEntity
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -44,6 +45,12 @@ class LibraryRepositoryTest {
     /** playlist_remove_song: null answers success, otherwise this error envelope's message. */
     private var removeRefusal: String? = null
 
+    /** The album ids the fake server has: `albums` lists them, `album` and `album_songs` answer 4704 for any other. */
+    private var albumsOnServer: List<Long> = emptyList()
+
+    /** When set, every album action answers with this error code instead. */
+    private var albumErrorCode: String? = null
+
     @Before
     fun setUp() = runBlocking {
         val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain -> answer(chain) }).build()
@@ -61,6 +68,9 @@ class LibraryRepositoryTest {
                 ?: """{"error":{"errorCode":"4710","errorMessage":"search broke"}}"""
             "playlist_songs" -> songsJson(playlistAnswers(playlistSongsRequests++))
             "artists" -> artistsJson(artistsAnswer)
+            "albums" -> albumError() ?: """{"album":[${albumsOnServer.joinToString(",") { albumJson(it) }}]}"""
+            "album" -> albumError(url.queryParameter("filter")) ?: albumJson(url.queryParameter("filter")?.toLong() ?: 0)
+            "album_songs" -> albumError(url.queryParameter("filter")) ?: songsJson(listOf(1, 2))
             "playlist_remove_song" -> removeRefusal?.let { """{"error":{"errorCode":"4742","errorMessage":"$it"}}""" }
                 ?: """{"success":"song removed from playlist"}"""
             "genre_albums" -> """{"album":[
@@ -180,6 +190,84 @@ class LibraryRepositoryTest {
 
         assertEquals(listOf("No year", "Zed", "a later", "b later"), albums.map { it.name })
     }
+
+    @Test
+    fun anAlbumDeletedOnTheServerLeavesTheStoredPool() = runTest {
+        albumsOnServer = listOf(1, 2, 3)
+        repository.albumPool()
+        rule.db.library().upsertSongs(listOf(songOf(albumId = 2, id = 20), songOf(albumId = 3, id = 30)))
+
+        albumsOnServer = listOf(1, 3, 4)
+        val pool = repository.albumPool()
+
+        assertEquals(listOf(1L, 3L, 4L), pool)
+        assertEquals(listOf(1L, 3L, 4L), rule.db.library().allAlbumIds().sorted())
+        assertTrue("the deleted album's songs went with it", rule.db.library().albumSongsNow(2).isEmpty())
+        assertEquals(listOf(30L), rule.db.library().albumSongsNow(3).map { it.id })
+    }
+
+    @Test
+    fun aPoolRefreshThatFailsKeepsTheStoredAlbums() = runTest {
+        albumsOnServer = listOf(1, 2, 3)
+        repository.albumPool()
+
+        albumErrorCode = "4702"
+        val pool = repository.albumPool()
+
+        assertEquals(listOf(1L, 2L, 3L), pool.sorted())
+        assertEquals(listOf(1L, 2L, 3L), rule.db.library().allAlbumIds().sorted())
+    }
+
+    @Test
+    fun anAlbumTheServerSaysIsNotFoundIsNotPlayedFromTheCache() = runTest {
+        albumsOnServer = listOf(1, 2)
+        repository.albumPool()
+        rule.db.library().upsertSongs(listOf(songOf(albumId = 2, id = 20)))
+
+        albumsOnServer = listOf(1)
+        val songs = repository.albumSongsForPlayback(2)
+
+        assertTrue(songs.isEmpty())
+        assertEquals(listOf(1L), rule.db.library().allAlbumIds())
+        assertTrue(rule.db.library().albumSongsNow(2).isEmpty())
+    }
+
+    @Test
+    fun anAlbumTheServerCannotAnswerForIsStillPlayedFromTheCache() = runTest {
+        albumsOnServer = listOf(1, 2)
+        repository.albumPool()
+        rule.db.library().upsertSongs(listOf(songOf(albumId = 2, id = 20)))
+
+        albumErrorCode = "4702"
+        val songs = repository.albumSongsForPlayback(2)
+
+        assertEquals(listOf(20L), songs.map { it.id })
+        assertEquals(listOf(1L, 2L), rule.db.library().allAlbumIds().sorted())
+    }
+
+    /** The error envelope an album action answers with, or null when it should answer normally. */
+    private fun albumError(filter: String? = null): String? {
+        val code = albumErrorCode
+            ?: if (filter != null && filter.toLong() !in albumsOnServer) AmpacheException.ServerError.NOT_FOUND else null
+        return code?.let { """{"error":{"errorCode":"$it","errorMessage":"Not Found: $filter"}}""" }
+    }
+
+    private fun albumJson(id: Long) = """{"id":"$id","name":"Album $id"}"""
+
+    private fun songOf(albumId: Long, id: Long) = SongEntity(
+        id = id,
+        title = "Song $id",
+        track = 1,
+        durationSeconds = 200,
+        year = 2003,
+        artistId = 7,
+        artistName = "Artist",
+        albumArtistId = null,
+        albumArtistName = "",
+        albumId = albumId,
+        albumName = "Album $albumId",
+        genres = emptyList(),
+    )
 
     private fun songsJson(ids: List<Long>): String {
         val songs = ids.joinToString(",") { """{"id":"$it","title":"Song $it"}""" }

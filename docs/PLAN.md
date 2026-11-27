@@ -30,6 +30,7 @@ result has been run on the phone (not just compiled).
 | 17 | [Now Playing: queue opens at the current song](tasks/17-now-playing-current-song.md) | done 2026-11-07 (1.0.2 on phone: opens at the current song and follows; D40) |
 | 18 | [Lists mark the song that is playing](tasks/18-lists-mark-playing-song.md) | done 2026-11-07 (1.0.3 (21) on the phone: album and playlist highlight and centre the playing song, the list stays put after; D42) |
 | 19 | [Skips: counted by outcome, not by button](tasks/19-skips-by-outcome.md) | todo (2026-11-09, out of the history reset; starts with reading the server's skip rule) |
+| 20 | [Shuffle forgets albums deleted on the server](tasks/20-shuffle-deleted-albums.md) | in progress (2026-11-27: built as 1.0.4 (22), ahead of 19 as a bug fix, D43; not compiled or run — awaiting Erez's build, tests and the phone) |
 
 ## Milestones
 
@@ -44,6 +45,8 @@ result has been run on the phone (not just compiled).
   2026-11-07.**
 - **After 18:** the one nice-to-have Erez asked for during the week; phase 1
   stays complete without it. **Reached 2026-11-07.**
+- **After 20:** a bug fix, not a feature: an album deleted on the server
+  stops coming up in shuffle. Phase 1 stays complete.
 - **After 19:** skips in Ampache mean "left before the end", so play and
   skip counts per track are a usable pruning signal. Post-phase-1 like 18;
   phase 1 stays complete without it.

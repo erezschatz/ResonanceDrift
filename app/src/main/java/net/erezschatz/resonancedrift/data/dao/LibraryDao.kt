@@ -88,9 +88,39 @@ abstract class LibraryDao {
     @Upsert
     abstract suspend fun upsertAlbums(albums: List<AlbumEntity>)
 
-    /** Album shuffle's pool when the server cannot be reached. */
+    /** Album shuffle's stored pool: what it starts from, and all it has when the server cannot be reached. */
     @Query("SELECT id FROM albums")
     abstract suspend fun allAlbumIds(): List<Long>
+
+    @Query("DELETE FROM albums WHERE id IN (:albumIds)")
+    protected abstract suspend fun deleteAlbumsWithIds(albumIds: List<Long>)
+
+    @Query("DELETE FROM songs WHERE albumId IN (:albumIds)")
+    protected abstract suspend fun deleteSongsOfAlbums(albumIds: List<Long>)
+
+    /**
+     * The server's whole album list replaces the stored one: albums it no
+     * longer has go, and their songs with them (D43). Returns how many went.
+     * The ones to delete are worked out here, since "NOT IN (the 2700 kept
+     * ids)" would pass SQLite's limit on `?` parameters.
+     */
+    @Transaction
+    open suspend fun replaceAllAlbums(albums: List<AlbumEntity>): Int {
+        val kept = albums.map { it.id }.toSet()
+        val gone = allAlbumIds().filter { it !in kept }
+        removeAlbums(gone)
+        upsertAlbums(albums)
+        return gone.size
+    }
+
+    /** These albums and their songs leave the cache: the server said it does not have them. */
+    @Transaction
+    open suspend fun removeAlbums(albumIds: List<Long>) {
+        for (chunk in albumIds.chunked(MAX_QUERY_PARAMETERS)) {
+            deleteSongsOfAlbums(chunk)
+            deleteAlbumsWithIds(chunk)
+        }
+    }
 
     @Query("DELETE FROM albums WHERE artistId = :artistId")
     protected abstract suspend fun deleteArtistAlbums(artistId: Long)

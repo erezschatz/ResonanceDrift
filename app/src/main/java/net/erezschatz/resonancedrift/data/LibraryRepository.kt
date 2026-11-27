@@ -176,15 +176,18 @@ class LibraryRepository(
     // --- Album shuffle (playback/AlbumShuffle.kt)
 
     /**
-     * Every album id on the server, paged past the 5000 cap and cached in Room;
-     * the cached ids when the server cannot be reached and some are known.
+     * Every album id on the server, paged past the 5000 cap. The answer
+     * replaces the albums stored in Room, so an album deleted on the server
+     * leaves the stored pool too (D43). The cached ids when the server cannot
+     * be reached and some are known.
      */
     suspend fun albumPool(): List<Long> =
         try {
             val all = AmpacheClient.fetchAllPages { offset, limit ->
                 session.call { server, token -> client.albums(server, token, offset, limit) }
             }.map { AlbumEntity.from(it) }
-            library.upsertAlbums(all)
+            val removed = library.replaceAllAlbums(all)
+            if (removed > 0) log("library: $removed stored albums are gone from the server; removed")
             all.map { it.id }
         } catch (e: AmpacheException) {
             val cached = library.allAlbumIds()
@@ -196,7 +199,9 @@ class LibraryRepository(
      * The album ids already in Room when they look like the whole library: at
      * least as many as the server reported at the last handshake. Empty when
      * only some albums have been seen (browsing, search), so shuffle does not
-     * pick from a corner of the library.
+     * pick from a corner of the library. Also empty between a refresh that
+     * removed albums and the next handshake, whose count is still the old,
+     * larger one: shuffle then waits for the server once more (D43).
      */
     suspend fun cachedAlbumPool(): List<Long> {
         val ids = library.allAlbumIds()
@@ -204,17 +209,28 @@ class LibraryRepository(
         return if (total > 0 && ids.size >= total) ids else emptyList()
     }
 
-    /** An album's songs for playing now: fresh from the server, the cached ones if it cannot be reached. */
-    suspend fun albumSongsForPlayback(albumId: Long): List<SongEntity> =
+    /**
+     * An album's songs for playing now: fresh from the server, the cached ones
+     * if it cannot be reached. Empty when the server answers that it has no
+     * such album: the album then leaves the cache, and its cached songs are
+     * not played in its place (D43).
+     */
+    suspend fun albumSongsForPlayback(albumId: Long): List<SongEntity> {
         try {
             val album = session.call { server, token -> client.album(server, token, albumId) }
             val songs = session.call { server, token -> client.albumSongs(server, token, albumId) }.map { SongEntity.from(it) }
             library.replaceAlbum(AlbumEntity.from(album), songs)
-            songs
+            return songs
         } catch (e: AmpacheException) {
+            if (e is AmpacheException.ServerError && e.isNotFound) {
+                library.removeAlbums(listOf(albumId))
+                log("library: album $albumId is gone from the server; removed from the cache")
+                return emptyList()
+            }
             log("library: album $albumId for playback failed (${e.message}); using the cache")
-            library.albumSongsNow(albumId).ifEmpty { throw e }
+            return library.albumSongsNow(albumId).ifEmpty { throw e }
         }
+    }
 
     // --- Queue restore (playback/QueuePersistence.kt)
 

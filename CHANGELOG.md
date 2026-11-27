@@ -6,6 +6,22 @@ what has not yet been installed on the phone as a numbered version.
 
 ## Unreleased
 
+### 2026-11-27 — Shuffle forgets albums deleted on the server · 1.0.4 (22)
+- Step 20, from Erez's report: shuffle picked an album deleted two weeks
+  earlier. The album-pool refresh was upsert-only, so the stored pool that
+  shuffle starts from (D37) never lost an album. It now replaces the stored
+  albums with the server's list, deleting the missing ones and their songs
+  (`LibraryDao.replaceAllAlbums`; logged as `library: N stored albums are
+  gone from the server; removed`). D43.
+- An album the server answers Not Found (4704) for is no longer played from
+  the cache: it leaves the cache, and shuffle drops it from the pool and
+  picks another at once (`AlbumShuffle.pickPlayable`, at most 5 empty
+  picks). An unreachable server still plays the cached album.
+- Tests written: three in `AlbumShuffleTest` (JVM), two in `LibraryDaoTest`
+  and four in `LibraryRepositoryTest` (device). **Not compiled and not run**
+  (no Android SDK in the cloud workspace); the 4704 answer is from Ampache's
+  documentation, not yet seen from the real server. `AMPACHE.md` notes it.
+
 ### 2026-11-09 — Step 19 planned: skips by outcome
 - New step file `docs/tasks/19-skips-by-outcome.md` and PLAN row. After the
   Ampache history reset (to 2026-11-07, D41's date) the app's 4 `skip` rows

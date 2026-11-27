@@ -23,6 +23,8 @@ interface ShuffleLibrary {
 
     /** The whole library's album ids if they are already stored; empty if not (fast). */
     suspend fun cachedAlbumPool(): List<Long>
+
+    /** The album's songs; empty when the server no longer has the album. */
     suspend fun albumSongs(albumId: Long): List<MediaItem>
     suspend fun recentAlbumIds(): List<Long>
     suspend fun recordStarted(albumId: Long)
@@ -67,14 +69,13 @@ class AlbumShuffle(
         setState(ShuffleState.STARTING, null)
         starting = scope.launch {
             try {
-                val id = albumId ?: pickNext(exclude = emptySet())
-                val items = library.albumSongs(id)
-                if (items.isEmpty()) throw NoAlbumException("The album has no songs.")
+                val picked = if (albumId == null) pickPlayable(exclude = emptySet()) else Picked(albumId, library.albumSongs(albumId))
+                if (picked.items.isEmpty()) throw NoAlbumException("The album has no songs.")
                 lastStartedAlbum = null
                 // ON before replacing, so the transition that follows records the album as started.
                 setState(ShuffleState.ON, null)
-                queue.replace(items)
-                log.log("shuffle: started ${describe(id, items)}")
+                queue.replace(picked.items)
+                log.log("shuffle: started ${describe(picked.albumId, picked.items)}")
             } catch (e: AmpacheException) {
                 failStart(e.userMessage)
             } catch (e: NoAlbumException) {
@@ -125,12 +126,10 @@ class AlbumShuffle(
         if (queue.itemCount == 0 || queue.currentIndex < queue.itemCount - 2) return
         fetching = scope.launch {
             try {
-                val id = pickNext(exclude = albumsInQueue())
-                val items = library.albumSongs(id)
-                if (items.isEmpty()) throw NoAlbumException("album $id has no songs")
+                val picked = pickPlayable(exclude = albumsInQueue())
                 if (state != ShuffleState.ON) return@launch
-                queue.append(items)
-                log.log("shuffle: queued ${describe(id, items)}")
+                queue.append(picked.items)
+                log.log("shuffle: queued ${describe(picked.albumId, picked.items)}")
             } catch (e: AmpacheException) {
                 scheduleRetry(e.userMessage)
             } catch (e: NoAlbumException) {
@@ -146,6 +145,22 @@ class AlbumShuffle(
             retry = null
             maybeAppend()
         }
+    }
+
+    /**
+     * A random album with its songs. An album that comes back empty — picked
+     * from the stored pool, deleted on the server since (D43) — leaves the pool
+     * and another is picked at once, [MAX_EMPTY_PICKS] times before giving up.
+     */
+    private suspend fun pickPlayable(exclude: Set<Long>): Picked {
+        for (attempt in 1..MAX_EMPTY_PICKS) {
+            val id = pickNext(exclude)
+            val items = library.albumSongs(id)
+            if (items.isNotEmpty()) return Picked(id, items)
+            pool = pool?.filter { it != id }
+            log.log("shuffle: album $id has no songs on the server; picking another")
+        }
+        throw NoAlbumException("$MAX_EMPTY_PICKS albums in a row had no songs.")
     }
 
     /** A random album from the pool, avoiding recent history and [exclude]; history is relaxed before giving up. */
@@ -207,9 +222,14 @@ class AlbumShuffle(
 
     private class NoAlbumException(message: String) : Exception(message)
 
+    private class Picked(val albumId: Long, val items: List<MediaItem>)
+
     companion object {
         /** Long enough not to hammer a dead network, short enough to beat the end of a typical song. */
         const val RETRY_MS = 30_000L
+
+        /** Deleted albums in the stored pool are a handful at most; more empty picks than this means something else is wrong. */
+        const val MAX_EMPTY_PICKS = 5
 
         /** For the log: `album 4876 "Name" (14 songs)`; the name from the first song, as the screens show it. */
         fun describe(albumId: Long, items: List<MediaItem>): String {

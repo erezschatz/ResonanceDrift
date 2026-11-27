@@ -58,6 +58,16 @@ Any action may return, with HTTP 200:
 ReDrift also rejected any response whose `Content-Type` is not
 `application/json` (misconfigured proxies return HTML login pages).
 
+`errorCode` **4704** is "Not Found": the server answered and has no object
+with that id (ampache.org → API → Errors, read 2026-11-27). The app treats it
+as news about the library, not about the connection: an album answered with
+4704 leaves the cache and is not played from it (D43). Not yet seen from the
+real server — no fixture; task 20 asks for one. The same page says API8
+answers errors with real HTTP statuses (404 here) where API 3–6 always send
+200; the client turns any non-2xx into `HttpStatus` before reading the
+envelope, so on API8 a missing album would look like a broken server and fall
+back to the cache again.
+
 ## Actions
 
 Common params: `filter` (an id), `offset`, `limit` (server max **5000**; a

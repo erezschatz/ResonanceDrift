@@ -786,3 +786,46 @@ step 18, after phase 1; D31 stands.
 **Why.** Erez's 2026-11-03 note and his 2026-11-07 answer to the week
 review's question: a nice-to-have that makes the app feel like one piece.
 No playback change; the player already publishes the current item.
+
+## D43 · 2026-11-27 · The album pool replaces the stored albums; "Not Found" is not a network failure (amends D37, D35)
+
+**Decision.**
+- The album-pool refresh writes the server's whole album list over the
+  stored one: albums missing from the answer are deleted, with their songs.
+  D27's rule for lists ("every refresh writes the server's whole answer")
+  now covers the pool, which had been upsert-only since step 12.
+- D37 stands in what it decided (start from the stored ids, refresh behind
+  them); its "the refresh catches albums added since" was half the job and
+  is corrected here: the refresh also drops albums removed since.
+- The server's 4704 for an album is an answer, not a failure: the album
+  leaves the cache and is not played from it. Shuffle drops it from the pool
+  and picks again at once, up to 5 empty picks. Every other failure keeps
+  D35's offline behaviour (the cached songs).
+- Step 20 is built ahead of step 19: a bug in a finished step, not a feature.
+
+**Rejected.**
+- Upsert-only, as built: an album deleted on the server stayed in the stored
+  pool for good and was the first pick of a service run whenever the dice
+  said so (Erez, 2026-11-27, two weeks after the deletion). Erez: "that
+  decision was wrong".
+- Dropping the stored pool and waiting for the server on every start (back
+  to D35): D37's reason still holds, a first shuffle that takes over a
+  minute on a weak network.
+- Only skipping at pick time (the 4704 path) and leaving the stored rows:
+  the dead album would cost a server round trip every time it was picked on
+  a fresh run, and would stay in Room for nothing.
+- `DELETE … WHERE id NOT IN (the kept ids)`: 2700 parameters, over SQLite's
+  limit; the gone ids are computed in the transaction instead.
+- Treating any failed `album` call as "gone": an airplane-mode blip would
+  empty the cache. Only the server's own Not Found counts.
+- Also treating HTTP 404 as Not Found (API8's form of it): a wrong path or a
+  proxy answers 404 too, and deleting albums on that is the same mistake.
+  Revisit when the app moves to API8.
+- A separate "pool complete" flag so a shrunken pool still counts as whole
+  before the next handshake: D37 already rejected the flag; the cost is one
+  slow start after a deletion (task 20 → Known consequences).
+
+**Why.** How the upsert-only pool came about is not recorded; D27 had
+rejected exactly that for lists on the day step 12 was built, and the pool fetch
+was not held to it. A stored pool that only grows is wrong the first time
+anything is deleted, and deleting is what step 19's pruning signal is for.

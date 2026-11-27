@@ -81,6 +81,30 @@ class LibraryDaoTest {
     }
 
     @Test
+    fun theWholeAlbumListReplacesTheStoredOneAndGoneAlbumsTakeTheirSongs() = runTest {
+        dao.upsertAlbums(listOf(album(1, "Kept", 7, 2001), album(2, "Deleted on the server", 7, 2002)))
+        dao.upsertSongs(listOf(song(10, albumId = 1, track = 1), song(20, albumId = 2, track = 1)))
+
+        val removed = dao.replaceAllAlbums(listOf(album(1, "Kept (renamed)", 7, 2001), album(3, "Added", 8, 2005)))
+
+        assertEquals(1, removed)
+        assertEquals(listOf(1L, 3L), dao.allAlbumIds().sorted())
+        assertEquals("Kept (renamed)", dao.observeAlbum(1).first()?.name)
+        assertEquals(listOf(10L), dao.albumSongsNow(1).map { it.id })
+        assertEquals(emptyList<Long>(), dao.albumSongsNow(2).map { it.id })
+    }
+
+    @Test
+    fun replacingAllAlbumsCopesWithMoreGoneAlbumsThanOneQueryTakes() = runTest {
+        dao.upsertAlbums((1L..2000L).map { album(it, "Album $it", 7, 2001) })
+
+        val removed = dao.replaceAllAlbums(listOf(album(1, "Album 1", 7, 2001)))
+
+        assertEquals(1999, removed)
+        assertEquals(listOf(1L), dao.allAlbumIds())
+    }
+
+    @Test
     fun songsInOrderKeepsOrderAndRepeatsAndSkipsUnknownIds() = runTest {
         dao.upsertSongs((1L..2000L).map { song(it, albumId = 1, track = 0) })
         val ids = (2000L downTo 1L).toList() + listOf(5L, 99999L, 5L)

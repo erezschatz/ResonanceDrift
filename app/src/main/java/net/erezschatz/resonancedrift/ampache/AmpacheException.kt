@@ -44,7 +44,18 @@ sealed class AmpacheException(
     class ServerError(val code: String, serverMessage: String) : AmpacheException(
         "server error $code: $serverMessage",
         if (code == "4701") "Wrong username or password." else "The server refused the request.",
-    )
+    ) {
+        /**
+         * 4704, Ampache's "Not Found": the server answered, and the object asked
+         * for is not there. Unlike every other failure this is news about the
+         * library, not about the connection, so a cached copy must not stand in (D43).
+         */
+        val isNotFound: Boolean get() = code == NOT_FOUND
+
+        companion object {
+            const val NOT_FOUND = "4704"
+        }
+    }
 
     /** Dead token: "Session Expired" envelope, HTTP 401/403, or a ping without `session_expire`. */
     class SessionExpired : AmpacheException("session expired", "Your session expired. Log in again.")
