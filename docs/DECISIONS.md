@@ -829,3 +829,22 @@ No playback change; the player already publishes the current item.
 rejected exactly that for lists on the day step 12 was built, and the pool fetch
 was not held to it. A stored pool that only grows is wrong the first time
 anything is deleted, and deleting is what step 19's pruning signal is for.
+
+## D44 · 2026-11-28 · compileSdk follows the minor SDK releases (37.2)
+
+**Decision.**
+- `compileSdk` is 37.2, written with AGP's block form
+  (`compileSdk { version = release(37) { minorApiLevel = 2 } }`); the major
+  and minor live in `libs.versions.toml` as `compileSdk` and `compileSdkMinor`.
+- targetSdk stays 37. Minor releases add APIs; they do not change runtime
+  behaviour, so there is nothing to opt into.
+- SPEC's "compileSdk = current stable" now counts minor releases.
+
+**Rejected.**
+- Holding the Compose BOM at 2026.09 to stay on 37.0: Compose 1.13 and every
+  later BOM require 37.1+, so this only defers the same change and freezes
+  Compose meanwhile.
+
+**Why.** The 2026-11-28 dependency bump failed `checkDebugAarMetadata`:
+Compose foundation/ui/animation 1.13.0 require compiling against 37.1 or
+later.

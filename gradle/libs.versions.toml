@@ -5,31 +5,32 @@
 [versions]
 # Build tooling. AGP 9 compiles Kotlin itself ("built-in Kotlin") — there is
 # deliberately no org.jetbrains.kotlin.android plugin anywhere in this repo.
-agp = "9.4.1"
-kotlin = "2.4.10"          # drives the Compose compiler and kotlinx.serialization plugins
-ksp = "2.3.11"             # annotation processing for Room
+agp = "9.5.3"
+kotlin = "2.4.21"          # drives the Compose compiler and kotlinx.serialization plugins
+ksp = "2.3.14"             # annotation processing for Room
 compileSdk = "37"
+compileSdkMinor = "2"      # Compose 1.13 (BOM 2026.11) needs 37.1+; minor releases add APIs, not behaviour changes
 minSdk = "34"
 targetSdk = "37"
 
 # AndroidX
-coreKtx = "1.17.0"
+coreKtx = "1.19.1"
 activityCompose = "1.13.0"
-lifecycle = "2.11.0"
-composeBom = "2026.09.00"
+lifecycle = "2.11.1"
+composeBom = "2026.11.01"
 materialIconsExtended = "1.7.8"   # not in the BOM any more; pinned separately
-navigation3 = "1.2.0"
+navigation3 = "1.2.2"
 media3 = "1.11.1"
 room = "2.8.5"
-datastore = "1.1.7"
+datastore = "1.3.0"
 
 # Kotlin ecosystem
-coroutines = "1.10.2"
-serialization = "1.9.0"
+coroutines = "1.11.0"
+serialization = "1.13.0"
 
 # Third party (rote)
-okhttp = "5.1.0"
-coil = "3.3.0"
+okhttp = "5.5.1"
+coil = "3.6.3"
 
 # Tests
 junit = "4.13.2"

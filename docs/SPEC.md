@@ -87,7 +87,7 @@ not impose an application architecture. Nothing here hides control flow.
 | Tests | JUnit 4, kotlinx-coroutines-test, Room testing, Media3 test-utils | Mockito-heavy mocking; prefer fakes we own |
 
 Versions are pinned in `gradle/libs.versions.toml` and nowhere else.
-`minSdk = 34`, `compileSdk`/`targetSdk` = current stable.
+`minSdk = 34`, `compileSdk`/`targetSdk` = current stable; compileSdk includes minor SDK releases (37.2), targetSdk the major (37) — D44.
 
 ## Repository layout
 

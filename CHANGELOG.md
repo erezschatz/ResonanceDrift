@@ -6,6 +6,23 @@ what has not yet been installed on the phone as a numbered version.
 
 ## Unreleased
 
+### 2026-11-28 — Dependencies brought up to date · 1.0.5 (23)
+- Tooling: AGP 9.4.1 → 9.5.3, Gradle 9.6.0 → 9.9.3 (wrapper regenerated),
+  Kotlin 2.4.10 → 2.4.21, KSP 2.3.11 → 2.3.14. Android Studio on the Mac is
+  now Rabbit 2 (2026.2.2).
+- AndroidX: core-ktx 1.19.1, lifecycle 2.11.1, Compose BOM 2026.11.01
+  (Compose 1.13), navigation3 1.2.2, DataStore 1.3.0. Kotlin libraries:
+  coroutines 1.11.0, serialization 1.13.0. OkHttp 5.5.1, Coil 3.6.3.
+- compileSdk is now 37.2 (block form in `app/build.gradle.kts`), because
+  Compose 1.13 refuses anything below 37.1. targetSdk stays 37. D44.
+- Unchanged, already current: activity-compose, material-icons-extended,
+  Media3 1.11.1 (1.12 still RC), Room 2.8.5, JUnit 4, androidx.test.
+- New deprecation warnings from Material3, left for now: `PasswordVisualTransformation`
+  (AuthScreen) and the value/onValueChange `Slider` (NowPlayingScreen).
+- `./gradlew test` run on the Mac after each group: 151 JVM tests, all pass;
+  `assembleDebug` and `assembleRelease` (R8) build. Instrumented tests not
+  run; not yet installed on the phone.
+
 ### 2026-11-27 — Shuffle forgets albums deleted on the server · 1.0.4 (22)
 - Step 20, from Erez's report: shuffle picked an album deleted two weeks
   earlier. The album-pool refresh was upsert-only, so the stored pool that

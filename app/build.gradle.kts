@@ -23,7 +23,13 @@ val hasReleaseKey = keystoreProperties.containsKey("storeFile")
 
 android {
     namespace = "net.erezschatz.resonancedrift"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    // A minor SDK release (37.2) is addressed through the block form; the
+    // plain `compileSdk = 37` can only name the .0 release.
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "net.erezschatz.resonancedrift"
@@ -31,8 +37,8 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
 
         // Bump both on every installable change. See docs/SPEC.md → Versioning.
-        versionCode = 22
-        versionName = "1.0.4"
+        versionCode = 23
+        versionName = "1.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
