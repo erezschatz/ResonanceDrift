@@ -6,6 +6,20 @@ what has not yet been installed on the phone as a numbered version.
 
 ## Unreleased
 
+### 2026-11-28 — Two Material3 deprecations replaced · 1.0.6 (24)
+- 1.0.5 is on the phone (Erez): album art and playback look right; a
+  fuller check follows.
+- Log-in: the password is an `OutlinedSecureTextField` over a
+  `TextFieldState` (`AuthViewModel.password`) instead of a text field with
+  `PasswordVisualTransformation`. The field cannot be copied from, and
+  whether the last typed character flashes now follows the phone's "Show
+  passwords" setting.
+- Now Playing's seek bar uses the `SliderState` overload of `Slider`. The
+  state is made anew when the duration changes; the drag-then-seek-on-release
+  behaviour is unchanged.
+- `./gradlew test` (151 JVM tests) passes, and debug and release build, on
+  the Mac. Not yet installed on the phone.
+
 ### 2026-11-28 — Dependencies brought up to date · 1.0.5 (23)
 - Tooling: AGP 9.4.1 → 9.5.3, Gradle 9.6.0 → 9.9.3 (wrapper regenerated),
   Kotlin 2.4.10 → 2.4.21, KSP 2.3.11 → 2.3.14. Android Studio on the Mac is

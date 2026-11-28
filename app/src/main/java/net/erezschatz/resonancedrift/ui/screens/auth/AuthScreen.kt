@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 /** Server URL, username, password, Connect. Errors appear under the button. */
@@ -80,15 +79,18 @@ fun AuthScreen(viewModel: AuthViewModel) {
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            value = viewModel.password,
-            onValueChange = { viewModel.password = it },
+        // Always one line. Whether the last typed character flashes follows the
+        // phone's "Show passwords" setting (TextObfuscationMode.System).
+        OutlinedSecureTextField(
+            state = viewModel.password,
             label = { Text("Password") },
-            singleLine = true,
             enabled = !viewModel.connecting,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { viewModel.connect() }),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Go,
+            ),
+            onKeyboardAction = { viewModel.connect() },
             modifier = Modifier.fillMaxWidth(),
         )
 

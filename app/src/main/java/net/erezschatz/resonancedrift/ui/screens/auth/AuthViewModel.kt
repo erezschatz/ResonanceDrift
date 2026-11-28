@@ -1,5 +1,7 @@
 package net.erezschatz.resonancedrift.ui.screens.auth
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +25,9 @@ class AuthViewModel(private val session: Session) : ViewModel() {
 
     var serverUrl by mutableStateOf(prefill?.serverUrl.orEmpty())
     var username by mutableStateOf(prefill?.username.orEmpty())
-    var password by mutableStateOf("")
+    // A TextFieldState rather than a String: the secure field (which hides
+    // the text and blocks copy) only takes state, not value/onValueChange.
+    val password = TextFieldState()
 
     var connecting by mutableStateOf(false)
         private set
@@ -33,7 +37,7 @@ class AuthViewModel(private val session: Session) : ViewModel() {
         private set
 
     val canConnect: Boolean
-        get() = !connecting && serverUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
+        get() = !connecting && serverUrl.isNotBlank() && username.isNotBlank() && password.text.isNotEmpty()
 
     fun connect() {
         if (!canConnect) return
@@ -41,10 +45,10 @@ class AuthViewModel(private val session: Session) : ViewModel() {
         error = null
         viewModelScope.launch {
             try {
-                session.login(serverUrl, username.trim(), password)
+                session.login(serverUrl, username.trim(), password.text.toString())
                 // This ViewModel outlives the screen (it is Activity-scoped);
                 // don't leave the password in memory for the next log out.
-                password = ""
+                password.clearText()
             } catch (e: AmpacheException) {
                 error = e.userMessage
             } finally {

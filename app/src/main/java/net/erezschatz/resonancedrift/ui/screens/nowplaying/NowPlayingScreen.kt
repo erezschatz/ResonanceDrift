@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -236,15 +237,21 @@ private fun SeekBar(position: Position, onSeek: (Long) -> Unit) {
     val duration = position.durationMs.toFloat()
     val shownMs = dragMs ?: position.positionMs.toFloat()
 
+    val range = 0f..(if (duration > 0) duration else 1f)
+    // A SliderState's range is fixed when it is made, so a new song (a new
+    // duration) needs a new state. The value is pushed in on every
+    // composition: the player, or the finger while dragging, owns it.
+    val sliderState = remember(range) { SliderState(trackRange = range) }
+    sliderState.value = if (duration > 0) shownMs.coerceIn(0f, duration) else 0f
+
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Slider(
-            value = if (duration > 0) shownMs.coerceIn(0f, duration) else 0f,
+            state = sliderState,
             onValueChange = { dragMs = it },
             onValueChangeFinished = {
                 dragMs?.let { onSeek(it.toLong()) }
                 dragMs = null
             },
-            valueRange = 0f..(if (duration > 0) duration else 1f),
             enabled = duration > 0,
         )
         Row {
